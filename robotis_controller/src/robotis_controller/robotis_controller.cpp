@@ -19,6 +19,7 @@
  *
  *  Created on: 2016. 1. 15.
  *      Author: zerom
+ *      Modified: Blenders FC
  */
 
 #include <yaml-cpp/yaml.h>
@@ -625,21 +626,27 @@ void RobotisController::msgQueueThread()
   auto executor = rclcpp::executors::SingleThreadedExecutor();
   executor.add_node(this->get_node_base_interface());
 
+  int robot_id = 0;
+  if (!this->has_parameter("robot_id")) {
+    this->declare_parameter<int>("robot_id", 1);
+}
+  robot_id = this->get_parameter("robot_id").as_int();
+
   /* subscriber */
   auto write_control_table_sub = this->create_subscription<robotis_controller_msgs::msg::WriteControlTable>(
-      "/robotis/write_control_table", 5, std::bind(&RobotisController::writeControlTableCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/write_control_table", 5, std::bind(&RobotisController::writeControlTableCallback, this, std::placeholders::_1));
   auto sync_write_item_sub = this->create_subscription<robotis_controller_msgs::msg::SyncWriteItem>(
-      "/robotis/sync_write_item", 10, std::bind(&RobotisController::syncWriteItemCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/sync_write_item", 10, std::bind(&RobotisController::syncWriteItemCallback, this, std::placeholders::_1));
   auto joint_ctrl_modules_sub = this->create_subscription<robotis_controller_msgs::msg::JointCtrlModule>(
-      "/robotis/set_joint_ctrl_modules", 10, std::bind(&RobotisController::setJointCtrlModuleCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/set_joint_ctrl_modules", 10, std::bind(&RobotisController::setJointCtrlModuleCallback, this, std::placeholders::_1));
   auto enable_ctrl_module_sub = this->create_subscription<std_msgs::msg::String>(
-      "/robotis/enable_ctrl_module", 10, std::bind(&RobotisController::setCtrlModuleCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/enable_ctrl_module", 10, std::bind(&RobotisController::setCtrlModuleCallback, this, std::placeholders::_1));
   auto control_mode_sub = this->create_subscription<std_msgs::msg::String>(
-      "/robotis/set_control_mode", 10, std::bind(&RobotisController::setControllerModeCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/set_control_mode", 10, std::bind(&RobotisController::setControllerModeCallback, this, std::placeholders::_1));
   auto joint_states_sub = this->create_subscription<sensor_msgs::msg::JointState>(
-      "/robotis/set_joint_states", 10, std::bind(&RobotisController::setJointStatesCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/set_joint_states", 10, std::bind(&RobotisController::setJointStatesCallback, this, std::placeholders::_1));
   auto enable_offset_sub = this->create_subscription<std_msgs::msg::Bool>(
-      "/robotis/enable_offset", 10, std::bind(&RobotisController::enableOffsetCallback, this, std::placeholders::_1));
+      "/robotis_" + std::to_string(robot_id) + "/enable_offset", 10, std::bind(&RobotisController::enableOffsetCallback, this, std::placeholders::_1));
 
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr gazebo_joint_states_sub;
   if (gazebo_mode_ == true)
@@ -649,9 +656,9 @@ void RobotisController::msgQueueThread()
   }
 
   /* publisher */
-  goal_joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>("/robotis/goal_joint_states", 10);
-  present_joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>("/robotis/present_joint_states", 10);
-  current_module_pub_ = this->create_publisher<robotis_controller_msgs::msg::JointCtrlModule>("/robotis/present_joint_ctrl_modules", 10);
+  goal_joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>("/robotis_" + std::to_string(robot_id) + "/goal_joint_states", 10);
+  present_joint_state_pub_ = this->create_publisher<sensor_msgs::msg::JointState>("/robotis_" + std::to_string(robot_id) + "/present_joint_states", 10);
+  current_module_pub_ = this->create_publisher<robotis_controller_msgs::msg::JointCtrlModule>("/robotis_" + std::to_string(robot_id) + "/present_joint_ctrl_modules", 10);
 
   if (gazebo_mode_ == true)
   {
@@ -668,13 +675,13 @@ void RobotisController::msgQueueThread()
 
   /* service */
   auto get_joint_module_server = this->create_service<robotis_controller_msgs::srv::GetJointModule>(
-      "/robotis/get_present_joint_ctrl_modules", std::bind(&RobotisController::getJointCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
+      "/robotis_" + std::to_string(robot_id) + "/get_present_joint_ctrl_modules", std::bind(&RobotisController::getJointCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
   auto set_joint_module_server = this->create_service<robotis_controller_msgs::srv::SetJointModule>(
-      "/robotis/set_present_joint_ctrl_modules", std::bind(&RobotisController::setJointCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
+      "/robotis_" + std::to_string(robot_id) + "/set_present_joint_ctrl_modules", std::bind(&RobotisController::setJointCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
   auto set_module_server = this->create_service<robotis_controller_msgs::srv::SetModule>(
-      "/robotis/set_present_ctrl_modules", std::bind(&RobotisController::setCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
+      "/robotis_" + std::to_string(robot_id) + "/set_present_ctrl_modules", std::bind(&RobotisController::setCtrlModuleService, this, std::placeholders::_1, std::placeholders::_2));
   auto load_offset_server = this->create_service<robotis_controller_msgs::srv::LoadOffset>(
-      "/robotis/load_offset", std::bind(&RobotisController::loadOffsetService, this, std::placeholders::_1, std::placeholders::_2));
+      "/robotis_" + std::to_string(robot_id) + "/load_offset", std::bind(&RobotisController::loadOffsetService, this, std::placeholders::_1, std::placeholders::_2));
 
   executor.spin();
 }
